@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from saju.ui import common, screens                      # noqa: E402
 from saju.ui import show_title, choose_persona, ask_birth, show_saju, choose_topic  # noqa: E402
 from saju.calc import calc_saju                          # noqa: E402
+from saju import llm                                     # noqa: E402
 from saju.llm import build_system, ask_llm               # noqa: E402
 
 OUT = ROOT / "docs" / "images"
@@ -27,11 +28,12 @@ OUT.mkdir(parents=True, exist_ok=True)
 console = common.console
 console.record = True
 console.width = 100
+console.height = 60   # 그림 빠지는 compact 모드가 되지 않게
 console.clear = lambda *a, **k: None    # 녹화 중엔 화면 지우기 생략
 console.status = lambda *a, **k: contextlib.nullcontext()   # 로딩 스피너가 녹화되지 않게
 
 # 사용자가 입력하는 값 (순서대로)
-INPUTS = iter(["3", "1998-03-05", "14:30", "양력", "여", "2"])
+INPUTS = iter(["3", "1998-03-05", "14:30", "양력", "여", "2", "1"])
 
 
 def fake_ask(label, choices=None, default=None, show_choices=True):
@@ -53,6 +55,7 @@ def fake_pick(render, keys, cols, label):
 
 screens.ask = fake_ask
 screens.pick = fake_pick
+llm.thinking = lambda persona: contextlib.nullcontext()   # 생각 중 애니메이션 녹화 안 함
 
 
 CHAR_W = 12.2   # rich SVG 한 칸 폭(px)
@@ -88,4 +91,5 @@ save("03_saju")
 messages = [{"role": "system", "content": build_system(persona, saju)}]
 console.print(f"[bold]나[/]: {topic['ask']}")
 ask_llm(messages, persona, topic["ask"], label=topic["name"])
+screens.choose_action()
 save("04_chat")

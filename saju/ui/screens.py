@@ -13,6 +13,7 @@ from rich.text import Text
 from ..calc import GAN_WX, ZHI_WX
 from ..personas import PERSONAS, TOPICS
 from .common import console, ask, quit_hint, fit, grid_of, pick
+from .anim import Character
 
 WX_COLOR = {"목": "green", "화": "red", "토": "yellow", "금": "white", "수": "blue"}
 
@@ -30,14 +31,19 @@ def card_style(i, sel, color, key):
 # ───────────────────────── 분석가 선택 ─────────────────────────
 def choose_persona():
     cols, width = fit(2, 30, 46)   # 넓으면 2x2, 좁으면 1열
+    rows = -(-len(PERSONAS) // cols)
+    compact = console.size.height < rows * 13 + 3   # 세로가 모자라면 그림 빼고 이름·소개만
 
     def render(sel):
         cards = []
         for i, (key, p) in enumerate(PERSONAS.items()):
             dim = sel is not None and i != sel
+            if sel is not None and i == sel:
+                art = Character(p, "idle")           # 고른 캐릭터만 움직임
+            else:
+                art = Text(p["art"].strip("\n"), style="grey50" if dim else p["color"])
             body = Group(
-                Align.center(Text(p["art"].strip("\n"), style="grey50" if dim else p["color"])),
-                Text(""),
+                *([] if compact else [Align.center(art), Text("")]),
                 Text(p["name"], style="grey50" if dim else f"bold {p['color']}", justify="center"),
                 Text(p["desc"], style="dim", justify="center"),
             )
@@ -162,3 +168,26 @@ def choose_topic():
 
     key = pick(render, list(TOPICS), cols, "무엇이 궁금하신가요?")
     return TOPICS[key]
+
+
+# ───────────────────────── 대화 메뉴 (답변 후) ─────────────────────────
+ACTIONS = {
+    "1": ("질문하기", "직접 물어보기", "bright_white"),
+    "2": ("다른 주제", "성격·연애·재물…", "bright_magenta"),
+    "3": ("사주 보기", "원국 다시 보기", "bright_yellow"),
+    "4": ("종료", "상담 끝내기", "bright_red"),
+}
+
+
+def choose_action():
+    cols, width = fit(4, 16, 22)
+
+    def render(sel):
+        cards = []
+        for i, (k, (name, desc, color)) in enumerate(ACTIONS.items()):
+            c = "grey50" if sel is not None and i != sel else color
+            body = Text.assemble((name, f"bold {c}"), "\n", (desc, "dim"), justify="center")
+            cards.append(Panel(body, width=width, **card_style(i, sel, color, k)))
+        return grid_of(cards, cols)
+
+    return pick(render, list(ACTIONS), cols, "다음엔 무엇을 할까요?")

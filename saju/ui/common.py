@@ -46,7 +46,7 @@ def interactive():
     return sys.stdin.isatty() and console.is_terminal
 
 
-def pick(render, keys, cols, label):
+def pick(render, keys, cols, label, start=0):
     """카드 선택: 방향키 이동 + Enter, 숫자 키 바로 선택, q 종료.
 
     render(selected_index) -> 화면에 그릴 렌더러블
@@ -68,9 +68,10 @@ def pick(render, keys, cols, label):
     )
     view = lambda i: Group(render(i), Align.right(help_line))   # noqa: E731
 
-    sel, n = 0, len(keys)
+    sel, n = start, len(keys)
     moves = {K.LEFT: -1, K.RIGHT: 1, K.UP: -cols, K.DOWN: cols}
-    with Live(view(sel), console=console, auto_refresh=False, transient=True) as live:
+    # auto_refresh: 키를 기다리는 동안에도 캐릭터 애니메이션이 움직이도록 계속 다시 그림
+    with Live(view(sel), console=console, refresh_per_second=10, transient=True) as live:
         while True:
             k = readchar.readkey()
             if k in moves:
