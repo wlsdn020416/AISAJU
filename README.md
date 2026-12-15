@@ -199,6 +199,5 @@ chatbot/
 
 - 사주 해석은 재미와 참고용입니다. 건강·투자·법률 같은 중요한 결정은 전문가와 상의하세요.
 - 작은 모델일수록 오행 관계(상생·상극)를 가끔 거꾸로 말할 수 있어 `gpt-oss-120b`를 기본으로 씁니다. 예비 모델로 넘어가면 해석 정확도가 조금 떨어질 수 있습니다.
-- 스크린샷 다시 만들기: `python docs/make_screenshots.py` (마지막 화면은 실제 API 호출)
 
 <div align="center"><sub>2026.12 · Python · Groq · rich</sub></div>
