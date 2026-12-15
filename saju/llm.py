@@ -64,8 +64,12 @@ def build_system(persona, saju):
         # 2) 듣는 사람과 답변 흐름 (제목 없이 대화하듯)
         "[듣는 사람] 사주를 전혀 모르는 손님이다. 재미로 보는 운세처럼 가볍고 쉽게 말한다.\n\n"
         "[답변 흐름] 마주 앉아 이야기하듯 말한다. 제목, 말머리(한 줄 요약, 쉬운 설명 등), 글머리 기호(-), "
-        "굵은 글씨는 쓰지 않는다. 첫 문장에 핵심을 말하고, 생활 속 예시로 3~4문장 풀어 준 뒤, "
-        "마지막에 오늘 해볼 만한 작은 팁 하나를 캐릭터답게 건넨다. 전체 6~8문장.\n\n"
+        "굵은 글씨는 쓰지 않는다.\n"
+        "- 주제 풀이: 첫 문장에 핵심을 말하고, 생활 속 예시로 3~4문장 풀어 준 뒤, "
+        "마지막에 오늘 해볼 만한 작은 팁 하나를 캐릭터답게 건넨다. 전체 6~8문장.\n"
+        "- 이어지는 질문: 하나의 상담이 계속되는 중이다. 인사나 호칭으로 다시 시작하지 말고, "
+        "앞에서 한 풀이를 처음부터 되풀이하지 않는다. 앞 대화를 받아서(아까 말한 ~처럼) 질문에 바로 답한다. "
+        "3~5문장, 팁은 어울릴 때만.\n\n"
         "[쉽게 말하기]\n"
         "- 전문용어는 한 답변에 2개까지만, 쓰면 바로 괄호로 쉬운 뜻을 붙인다. 예: 정재(꼬박꼬박 버는 돈)\n"
         "- 대운은 요즘 10년 흐름, 세운은 올해 흐름이라고 부른다. 대운·세운이라는 말은 쓰지 않는다.\n"
@@ -124,10 +128,20 @@ def build_rewrite_system(persona):
     )
 
 
-def style_hint(persona):
-    """질문 끝에 붙여 보내는 말투 힌트 (모델은 가장 최근 메시지를 가장 강하게 따름)"""
-    return (f"\n\n({persona['name']} 말투 그대로, 제목·목록·굵은 글씨 없이 마주 앉아 이야기하듯 답해 줘. "
-            f"예: {persona['examples'][0]})")
+def style_hint(persona, followup=False, free=False):
+    """질문 끝에 붙여 보내는 말투 힌트 (모델은 가장 최근 메시지를 가장 강하게 따름)
+
+    followup: 앞에 대화가 있음 → 인사부터 다시 시작하지 않게
+    free: 손님이 직접 한 질문 → 짧게 대화하듯
+    """
+    if not followup:   # 첫 풀이: 여는 말 예시로 말투를 잡음
+        return (f"\n\n({persona['name']} 말투 그대로, 제목·목록·굵은 글씨 없이 마주 앉아 이야기하듯 답해 줘. "
+                f"예: {persona['examples'][0]})")
+    how = ("이 질문에 바로 3~5문장으로 답해 줘" if free
+           else "새 주제로 넘어가지만 인사 없이 바로 풀이해 줘")
+    # 이어지는 대화에서는 여는 말(examples[0]) 대신 중간 대사를 예시로 → 처음부터 다시 시작하는 느낌 방지
+    return (f"\n\n(앞 대화에 이어서, 인사·호칭으로 다시 시작하거나 앞에서 한 말을 되풀이하지 말고 {how}. "
+            f"{persona['name']} 말투 그대로, 제목·목록 없이. 예: {persona['examples'][1]})")
 
 
 def clean(answer):
@@ -194,10 +208,12 @@ def complete(messages, temperature, models=MODELS):
     raise LLMUnavailable(" / ".join(reasons))
 
 
-def generate(messages, persona, content):
+def generate(messages, persona, content, free=False):
     """(답변, 1단계 모델, 2단계 모델 또는 None). 실패하면 LLMUnavailable"""
+    followup = len(messages) > 1   # 시스템 프롬프트 말고도 앞선 대화가 있음
     if not TWO_STEP:
-        m, answer = complete(messages + [{"role": "user", "content": content + style_hint(persona)}],
+        hint = style_hint(persona, followup, free)
+        m, answer = complete(messages + [{"role": "user", "content": content + hint}],
                              persona["temperature"])
         return clean(answer), m, None
 
@@ -208,7 +224,8 @@ def generate(messages, persona, content):
     try:
         m2, answer = complete(
             [{"role": "system", "content": _prompts["rewrite"]},
-             {"role": "user", "content": f"[손님 질문]\n{content}\n\n[해설]\n{clean(analysis)}"}],
+             {"role": "user", "content": f"[손님 질문]\n{content}\n\n[해설]\n{clean(analysis)}"
+              + ("\n\n(이어지는 대화이니 인사로 다시 시작하지 말 것)" if followup else "")}],
             persona["temperature"], models=REWRITE_MODELS)
         return clean(answer), m1, m2
     except LLMUnavailable:
@@ -220,7 +237,7 @@ def ask_llm(messages, persona, content, label=None):
     global last_model
     with thinking(persona):
         try:
-            answer, model, _ = generate(messages, persona, content)
+            answer, model, _ = generate(messages, persona, content, free=label is None)
         except LLMUnavailable as e:
             console.print(Panel(f"{persona['tired']}\n\n[dim]{e}[/]", title=persona["name"],
                                 title_align="left", border_style="grey50", padding=(1, 2)))
