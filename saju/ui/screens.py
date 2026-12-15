@@ -1,0 +1,148 @@
+"""화면: 분석가 선택 → 출생 정보 입력 → 사주 원국 → 주제 선택"""
+import re
+from datetime import date
+
+from rich.align import Align
+from rich.columns import Columns
+from rich.console import Group
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from ..calc import GAN_WX, ZHI_WX
+from ..personas import PERSONAS, TOPICS
+from .common import console, ask, quit_hint, fit, grid_of
+
+WX_COLOR = {"목": "green", "화": "red", "토": "yellow", "금": "white", "수": "blue"}
+
+
+# ───────────────────────── 분석가 선택 ─────────────────────────
+def choose_persona():
+    cols, width = fit(2, 30, 46)   # 넓으면 2x2, 좁으면 1열
+    cards = []
+    for key, p in PERSONAS.items():
+        body = Group(
+            Align.center(Text(p["art"].strip("\n"), style=p["color"])),  # 그림 모양 유지한 채 가운데
+            Text(""),
+            Text(p["name"], style=f"bold {p['color']}", justify="center"),
+            Text(p["desc"], style="dim", justify="center"),
+        )
+        cards.append(Panel(body, title=f"[bold] {key} [/]", border_style=p["color"],
+                           width=width, padding=(0, 1)))
+    console.print(grid_of(cards, cols))
+    quit_hint()
+    key = ask("[bold]상담받을 분석가 번호[/]", choices=list(PERSONAS), show_choices=False)
+    return PERSONAS[key]
+
+
+# ───────────────────────── 출생 정보 입력 ─────────────────────────
+def ask_birth(persona):
+    c = persona["color"]
+    console.clear()
+    console.print(Panel(
+        Columns([Text(persona["art"].strip("\n"), style=c),
+                 Text(f"\n\n{persona['greet']}", style=f"bold {c}")]),
+        title=persona["name"], border_style=c))
+    console.print(Panel("[bold]출생 정보를 입력해 주세요[/]\n"
+                        "[dim]태어난 시각을 모르면 엔터만 누르면 됩니다[/]",
+                        title="📜 생년월일", border_style="yellow"))
+    quit_hint()
+    short = console.width < 50
+    L = {
+        "date": "  생년월일" + ("" if short else " [dim](YYYY-MM-DD)[/]"),
+        "time": "  시각" + (" [dim](엔터=모름)[/]" if short else " [dim](HH:MM, 모르면 엔터)[/]"),
+    }
+
+    while True:
+        s = ask(L["date"])
+        if re.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}", s):
+            y, m, d = map(int, s.split("-"))
+            try:
+                date(y, m, d)  # 없는 날짜(2월 30일 등) 걸러내기
+                break
+            except ValueError:
+                pass
+        console.print("  [red]예: 1998-03-05 형식으로 입력해 주세요[/]")
+
+    while True:
+        t = ask(L["time"], default="")
+        if not t:
+            hh, mm = None, 0
+            break
+        if re.fullmatch(r"\d{1,2}:\d{2}", t):
+            hh, mm = map(int, t.split(":"))
+            if hh < 24 and mm < 60:
+                break
+        console.print("  [red]예: 14:30 형식으로 입력해 주세요[/]")
+
+    cal = ask("  양력/음력", choices=["양력", "음력"], default="양력")
+    leap = cal == "음력" and ask("  윤달인가요", choices=["y", "n"], default="n") == "y"
+    gender = ask("  성별", choices=["남", "여"])
+    return dict(year=y, month=m, day=d, hour=hh, minute=mm,
+                lunar=cal == "음력", leap=leap, male=gender == "남")
+
+
+# ───────────────────────── 사주 원국 + 오행 그래프 ─────────────────────────
+def colored(ch, wx):
+    return Text(ch, style=f"bold {WX_COLOR[wx]}")
+
+
+def show_saju(saju):
+    pillars = saju["사주"]
+    order = [k for k in ("시주", "일주", "월주", "년주") if k in pillars]  # 전통 표기: 오른쪽부터 년주
+
+    w = console.width
+    narrow = w < 50                       # 좁으면 글자 붙이고 짧은 이름
+    show_label = w >= 36                  # 아주 좁으면 왼쪽 행 이름 생략
+    pad = 3 if w >= 135 else 1            # 오행·현재운이 옆에 들어갈 여유가 있을 때만 넓게
+    table = Table(show_header=True, header_style="bold", box=None, padding=(0, pad))
+    if show_label:
+        table.add_column("", style="dim", no_wrap=True)
+    for k in order:
+        table.add_column(k, justify="center")
+
+    rows = {"십신": [], "천간": [], "지지": [], ("지장" if narrow else "지장간"): []}
+    jijang = list(rows)[-1]
+    sp = "" if narrow else " "
+    for k in order:
+        p = pillars[k]
+        hanja = p["간지"][-3:-1]          # '무인(戊寅)' -> '戊寅'
+        hangul = p["간지"][:2]
+        ss = "나" if narrow and p["천간십신"].startswith("일간") else p["천간십신"]
+        rows["십신"].append(Text(ss, style="dim"))
+        rows["천간"].append(colored(f"{hanja[0]}{sp}{hangul[0]}", GAN_WX[hanja[0]]))
+        rows["지지"].append(colored(f"{hanja[1]}{sp}{hangul[1]}", ZHI_WX[hanja[1]]))
+        sep = "," if w >= 120 else "\n"  # 좁으면 세로로 쌓기
+        rows[jijang].append(Text(sep.join(p["지장간십신"]), style="dim"))
+    for name, cells in rows.items():
+        table.add_row(*([name] if show_label else []), *cells)
+
+    bars = Table(box=None, show_header=False, padding=(0, 1))
+    for wx, n in saju["오행개수"].items():
+        bars.add_row(colored(wx, wx), Text("█" * (n * 3) or "·", style=WX_COLOR[wx]), str(n))
+
+    now = saju["현재운"]
+    info = Text.assemble(
+        ("일간  ", "dim"), (saju["일간"], "bold"), "\n",
+        ("세운  ", "dim"), (f"{now['올해 세운']} ({now['세운 천간십신']})", "bold"), "\n",
+        ("대운  ", "dim"), (now["현재 대운"], "bold"),
+    )
+    side = Group(Panel(bars, title="오행", border_style="dim", expand=False),
+                 Panel(info, title="현재운", border_style="dim", expand=False))
+    console.print(Panel(Columns([table, side], padding=(0, 2)),
+                        title="🔮 사주 원국", border_style="yellow"))
+
+
+# ───────────────────────── 주제 메뉴 ─────────────────────────
+def choose_topic():
+    cols, width = fit(5, 12, 20)   # 넓으면 5칸 한 줄, 좁으면 여러 줄
+    cards = [
+        Panel(Text.assemble((t["hanja"], f"bold {t['color']}"), "\n", (t["name"], t["color"]),
+                            justify="center"),
+              title=f"[bold]{k}[/]", border_style=t["color"], width=width, padding=(1, 1))
+        for k, t in TOPICS.items()
+    ]
+    console.print(grid_of(cards, cols))
+    quit_hint()
+    key = ask("[bold]무엇이 궁금하신가요?[/]", choices=list(TOPICS), show_choices=False)
+    return TOPICS[key]
