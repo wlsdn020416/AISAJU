@@ -11,6 +11,7 @@ from rich.table import Table
 from rich.text import Text
 
 from ..calc import GAN_WX, ZHI_WX
+from ..knowledge import easy_summary
 from ..personas import PERSONAS, TOPICS
 from .common import console, ask, quit_hint, fit, grid_of, pick
 from .anim import Character
@@ -143,14 +144,31 @@ def show_saju(saju):
 
     now = saju["현재운"]
     info = Text.assemble(
-        ("일간  ", "dim"), (saju["일간"], "bold"), "\n",
-        ("세운  ", "dim"), (f"{now['올해 세운']} ({now['세운 천간십신']})", "bold"), "\n",
-        ("대운  ", "dim"), (now["현재 대운"], "bold"),
+        ("나        ", "dim"), (saju["일간"], "bold"), "\n",
+        ("올해 흐름 ", "dim"), (f"{now['올해 세운']} ({now['세운 천간십신']})", "bold"), "\n",
+        ("10년 흐름 ", "dim"), (now["현재 대운"], "bold"),
     )
     side = Group(Panel(bars, title="오행", border_style="dim", expand=False),
                  Panel(info, title="현재운", border_style="dim", expand=False))
+    console.print(easy_card(saju))
     console.print(Panel(Columns([table, side], padding=(0, 2)),
                         title="🔮 사주 원국", border_style="yellow"))
+
+
+def easy_card(saju):
+    """사주를 몰라도 읽을 수 있는 한눈 요약 카드"""
+    e = easy_summary(saju)
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="bold bright_yellow", no_wrap=True)
+    grid.add_column(overflow="fold")      # 좁으면 잘리지 않고 다음 줄로
+    grid.add_row("나는", e["나는"])
+    grid.add_row("많은 기운", "\n".join(e["많은 기운"]))
+    grid.add_row("부족한 기운", "\n".join(e["부족한 기운"]))
+    grid.add_row("올해 키워드", e["올해 키워드"])
+    grid.add_row("행운 아이템", e["행운 아이템"])
+    pad = (1, 2) if console.width >= 50 else (0, 1)
+    return Panel(grid, title="한눈에 보는 나", title_align="left",
+                 border_style="bright_yellow", padding=pad)
 
 
 # ───────────────────────── 주제 메뉴 ─────────────────────────

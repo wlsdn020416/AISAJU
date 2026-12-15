@@ -111,6 +111,7 @@ def calc_saju(year, month, day, hour=None, minute=0,
         "올해 세운": ganzhi_kr(year_gz),
         "세운 천간십신": SHISHEN.get(LunarUtil.SHI_SHEN.get(day_gan + year_gz[0]), ""),
         "현재 대운": ganzhi_kr(now) if now else "대운 시작 전",
+        "대운 천간십신": SHISHEN.get(LunarUtil.SHI_SHEN.get(day_gan + now[0]), "") if now else "",
         "해설": [describe("올해 세운", year_gz)] + ([describe("현재 대운", now)] if now else []),
     }
 
