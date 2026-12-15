@@ -1,0 +1,12 @@
+name: saju
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - groq==1.7.0
+      - python-dotenv==1.2.4
+      - lunar-python==1.5.0
+      - korean-lunar-calendar==0.4.0
+      - rich==15.0.0
