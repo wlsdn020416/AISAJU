@@ -9,7 +9,9 @@ import re
 import sys
 from pathlib import Path
 
+from rich.align import Align
 from rich.cells import cell_len
+from rich.text import Text
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -38,7 +40,19 @@ def fake_ask(label, choices=None, default=None, show_choices=True):
     return value
 
 
+def fake_pick(render, keys, cols, label):
+    """방향키로 고른 상태(선택 카드 강조 + 조작 안내)를 그대로 그림"""
+    value = next(INPUTS)
+    help_line = Text.assemble(
+        ("← → ↑ ↓", "bold"), (" 이동   ", "dim"), ("Enter", "bold"), (" 선택   ", "dim"),
+        (f"1~{len(keys)}", "bold"), (" 바로 선택   ", "dim"), ("q", "bold"), (" 종료", "dim"))
+    console.print(render(keys.index(value)))
+    console.print(Align.right(help_line))
+    return value
+
+
 screens.ask = fake_ask
+screens.pick = fake_pick
 
 
 CHAR_W = 12.2   # rich SVG 한 칸 폭(px)

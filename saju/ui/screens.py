@@ -2,6 +2,7 @@
 import re
 from datetime import date
 
+from rich import box
 from rich.align import Align
 from rich.columns import Columns
 from rich.console import Group
@@ -11,27 +12,40 @@ from rich.text import Text
 
 from ..calc import GAN_WX, ZHI_WX
 from ..personas import PERSONAS, TOPICS
-from .common import console, ask, quit_hint, fit, grid_of
+from .common import console, ask, quit_hint, fit, grid_of, pick
 
 WX_COLOR = {"목": "green", "화": "red", "토": "yellow", "금": "white", "수": "blue"}
+
+
+def card_style(i, sel, color, key):
+    """선택 상태에 따른 카드 테두리: 선택=굵은 테두리+화살표, 나머지=흐리게"""
+    if sel is None:                       # 번호 입력 모드: 전부 보통
+        return dict(border_style=color, box=box.ROUNDED, title=f"[bold] {key} [/]")
+    if i == sel:
+        return dict(border_style=f"bold {color}", box=box.HEAVY,
+                    title=f"[bold {color}] ▶ {key} ◀ [/]")
+    return dict(border_style="grey35", box=box.ROUNDED, title=f"[grey50] {key} [/]")
 
 
 # ───────────────────────── 분석가 선택 ─────────────────────────
 def choose_persona():
     cols, width = fit(2, 30, 46)   # 넓으면 2x2, 좁으면 1열
-    cards = []
-    for key, p in PERSONAS.items():
-        body = Group(
-            Align.center(Text(p["art"].strip("\n"), style=p["color"])),  # 그림 모양 유지한 채 가운데
-            Text(""),
-            Text(p["name"], style=f"bold {p['color']}", justify="center"),
-            Text(p["desc"], style="dim", justify="center"),
-        )
-        cards.append(Panel(body, title=f"[bold] {key} [/]", border_style=p["color"],
-                           width=width, padding=(0, 1)))
-    console.print(grid_of(cards, cols))
-    quit_hint()
-    key = ask("[bold]상담받을 분석가 번호[/]", choices=list(PERSONAS), show_choices=False)
+
+    def render(sel):
+        cards = []
+        for i, (key, p) in enumerate(PERSONAS.items()):
+            dim = sel is not None and i != sel
+            body = Group(
+                Align.center(Text(p["art"].strip("\n"), style="grey50" if dim else p["color"])),
+                Text(""),
+                Text(p["name"], style="grey50" if dim else f"bold {p['color']}", justify="center"),
+                Text(p["desc"], style="dim", justify="center"),
+            )
+            cards.append(Panel(body, width=width, padding=(0, 1),
+                               **card_style(i, sel, p["color"], key)))
+        return grid_of(cards, cols)
+
+    key = pick(render, list(PERSONAS), cols, "상담받을 분석가 번호")
     return PERSONAS[key]
 
 
@@ -136,13 +150,15 @@ def show_saju(saju):
 # ───────────────────────── 주제 메뉴 ─────────────────────────
 def choose_topic():
     cols, width = fit(5, 12, 20)   # 넓으면 5칸 한 줄, 좁으면 여러 줄
-    cards = [
-        Panel(Text.assemble((t["hanja"], f"bold {t['color']}"), "\n", (t["name"], t["color"]),
-                            justify="center"),
-              title=f"[bold]{k}[/]", border_style=t["color"], width=width, padding=(1, 1))
-        for k, t in TOPICS.items()
-    ]
-    console.print(grid_of(cards, cols))
-    quit_hint()
-    key = ask("[bold]무엇이 궁금하신가요?[/]", choices=list(TOPICS), show_choices=False)
+
+    def render(sel):
+        cards = []
+        for i, (k, t) in enumerate(TOPICS.items()):
+            c = "grey50" if sel is not None and i != sel else t["color"]
+            body = Text.assemble((t["hanja"], f"bold {c}"), "\n", (t["name"], c), justify="center")
+            cards.append(Panel(body, width=width, padding=(1, 1),
+                               **card_style(i, sel, t["color"], k)))
+        return grid_of(cards, cols)
+
+    key = pick(render, list(TOPICS), cols, "무엇이 궁금하신가요?")
     return TOPICS[key]

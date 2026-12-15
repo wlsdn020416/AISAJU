@@ -41,6 +41,54 @@ def ask(label, choices=None, default=None, show_choices=True):
         return raw
 
 
+def interactive():
+    """키를 하나씩 읽을 수 있는 진짜 터미널인지 (파이프 입력이면 False)"""
+    return sys.stdin.isatty() and console.is_terminal
+
+
+def pick(render, keys, cols, label):
+    """카드 선택: 방향키 이동 + Enter, 숫자 키 바로 선택, q 종료.
+
+    render(selected_index) -> 화면에 그릴 렌더러블
+    터미널이 아니면(파이프 입력 등) 번호 입력 방식으로 동작.
+    """
+    if not interactive():
+        console.print(render(None))
+        quit_hint()
+        return ask(f"[bold]{label}[/]", choices=keys, show_choices=False)
+
+    import readchar
+    from readchar import key as K
+    from rich.console import Group
+    from rich.live import Live
+
+    help_line = Text.assemble(
+        ("← → ↑ ↓", "bold"), (" 이동   ", "dim"), ("Enter", "bold"), (" 선택   ", "dim"),
+        (f"1~{len(keys)}", "bold"), (" 바로 선택   ", "dim"), ("q", "bold"), (" 종료", "dim"),
+    )
+    view = lambda i: Group(render(i), Align.right(help_line))   # noqa: E731
+
+    sel, n = 0, len(keys)
+    moves = {K.LEFT: -1, K.RIGHT: 1, K.UP: -cols, K.DOWN: cols}
+    with Live(view(sel), console=console, auto_refresh=False, transient=True) as live:
+        while True:
+            k = readchar.readkey()
+            if k in moves:
+                nxt = sel + moves[k]
+                if 0 <= nxt < n:
+                    sel = nxt
+            elif k in (K.ENTER, "\r", "\n", " "):
+                break
+            elif k in keys:
+                sel = keys.index(k)
+                break
+            elif k.lower() in ("q",) or k in (K.ESC,):
+                raise QuitApp
+            live.update(view(sel), refresh=True)
+    console.print(render(sel))   # 고른 상태로 화면에 남기기
+    return keys[sel]
+
+
 def fit(n_max, min_w, max_w):
     """현재 터미널 폭에 들어가는 (칸 수, 카드 폭) 계산"""
     usable = console.width - 2

@@ -10,3 +10,4 @@ dependencies:
       - lunar-python==1.5.0
       - korean-lunar-calendar==0.4.0
       - rich==15.0.0
+      - readchar==4.2.2

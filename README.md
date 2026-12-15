@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🔮 AISAJU
+# AISAJU
 
 **캐릭터 분석가와 대화하는 터미널 사주 상담 챗봇**
 
@@ -8,6 +8,7 @@
 ![Groq](https://img.shields.io/badge/LLM-Groq%20gpt--oss--120b-F55036)
 ![Rich](https://img.shields.io/badge/TUI-rich-FAD000)
 ![Conda](https://img.shields.io/badge/env-conda-44A833?logo=anaconda&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey)
 
 <img src="docs/images/01_select.svg" width="800" alt="분석가 선택 화면">
 
@@ -15,15 +16,16 @@
 
 <br>
 
-## ✨ 특징
+## 특징
 
 - **계산은 코드, 해석은 LLM**: 사주 간지는 `lunar-python`으로 정확히 계산하고, LLM은 계산된 데이터만 근거로 해석합니다. LLM이 일주를 잘못 뽑는 문제를 원천 차단합니다.
 - **분석가 캐릭터 4명**: 고른 분석가의 말투와 성격으로 상담이 끝까지 진행됩니다.
 - **터미널 그래픽**: 사주 원국은 오행 색으로, 오행 분포는 막대그래프로 보여 줍니다.
+- **방향키 선택**: 분석가와 주제는 방향키로 고르고 Enter로 선택합니다. 숫자 키로 바로 고를 수도 있습니다.
 - **반응형 화면**: 터미널 폭에 맞춰 카드 배치, 타이틀 크기, 표 형태가 바뀝니다.
 - **어디서든 종료**: 모든 화면에서 `q` / `종료` / `exit`로 나갈 수 있습니다.
 
-## 🧙 분석가
+## 분석가
 
 | | 분석가 | 스타일 |
 |:-:|---|---|
@@ -32,7 +34,7 @@
 | 3 | **도사 ZIN** | SNS 스타 MZ 점술가. 텐션 높은 친구 말투 |
 | 4 | **산신령 백운도인** | 자연에 빗대어 말하는 근엄한 하오체 |
 
-## 📸 화면
+## 화면
 
 <table>
 <tr>
@@ -44,24 +46,40 @@
 </tr>
 </table>
 
-## 🚀 실행
+## 실행
+
+Windows와 macOS(Intel, Apple Silicon) 모두 같은 방법으로 실행합니다.
+
+**1. 환경 만들기**
 
 ```bash
-# 1. 환경 만들기
 conda env create -f environment.yml
 conda activate saju
+```
 
-# 2. API 키 설정 (.env 파일에 GROQ_API_KEY 입력)
+**2. API 키 설정**: `.env.sample`을 `.env`로 복사한 뒤 `GROQ_API_KEY`를 입력합니다.
+
+```bash
+# Windows
 copy .env.sample .env
 
-# 3. 실행
+# macOS / Linux
+cp .env.sample .env
+```
+
+**3. 실행**
+
+```bash
 python main.py
 ```
 
-> pip만 쓸 때는 `pip install -r requirements.txt`
+> conda 없이 pip만 쓸 때는 `pip install -r requirements.txt` (Python 3.11 이상)
 > Groq API 키는 [console.groq.com](https://console.groq.com/keys)에서 발급받을 수 있습니다.
 
-## 🕹️ 사용법
+**추천 터미널**: Windows Terminal, VS Code 터미널, macOS 기본 터미널, iTerm2.
+Windows의 옛날 `cmd` 창은 색과 선 문자가 깨질 수 있습니다.
+
+## 사용법
 
 ```
 분석가 선택 → 생년월일 입력 → 주제 선택 → 자유 대화
@@ -69,7 +87,8 @@ python main.py
 
 | 입력 | 동작 |
 |---|---|
-| `1`~`5` | 주제 선택: 성격 · 연애 · 재물 · 직업 · 올해운 |
+| `←` `→` `↑` `↓` + `Enter` | 분석가 · 주제 카드 고르기 |
+| 숫자 키 | 해당 번호 카드 바로 선택 |
 | `메뉴` | 대화 중 주제 다시 고르기 |
 | `사주` | 사주 원국 다시 보기 |
 | `q` / `종료` / `exit` | 종료 (대화 중이면 분석가가 작별 인사) |
@@ -77,7 +96,7 @@ python main.py
 - 태어난 시각을 모르면 엔터만 누르면 시주를 빼고 봅니다.
 - 음력 생일과 윤달도 입력할 수 있습니다.
 
-## ⚙️ 동작 원리
+## 동작 원리
 
 ```mermaid
 flowchart LR
@@ -96,7 +115,7 @@ flowchart LR
 - 1987~88년 서머타임
 - 절기 기준 월주, 성별·음양에 따른 대운 순행/역행
 
-## 📁 폴더 구조
+## 폴더 구조
 
 ```
 chatbot/
@@ -118,7 +137,7 @@ chatbot/
 └─ .env.sample
 ```
 
-## 📝 참고
+## 참고
 
 - 사주 해석은 재미와 참고용입니다. 건강·투자·법률 같은 중요한 결정은 전문가와 상의하세요.
 - 작은 모델일수록 오행 관계(상생·상극)를 가끔 거꾸로 말할 수 있어 `gpt-oss-120b`를 기본으로 씁니다. 모델은 `saju/llm.py`의 `MODEL`에서 바꿀 수 있습니다.
